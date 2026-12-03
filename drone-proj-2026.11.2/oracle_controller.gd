@@ -5,14 +5,8 @@ extends RigidBody3D
 ## Purpose: prove the action space / motor mapping / control rate / episode reset
 ## work, and give an UPPER BOUND to compare a PPO agent against.
 ##
-## It is NOT a fair opponent: it can see the target through walls.
+## It is NOT a fair opponent -> it can see the target through walls.
 ## For a same-plant or fair baseline use oracle_teacher.gd instead.
-##
-## Node setup:
-##   - this node is a RigidBody3D with a CollisionShape3D child (its own body)
-##   - put it on its own collision layer, and keep that layer OUT of drone_ref's mask
-##   - obstacle_mask must include terrain + obstacles (3 in the drone.gd project)
-##   - can_sleep is disabled in _ready so probes are never skipped while resting
 
 signal reached_target
 signal escapes_local_minimum
@@ -86,7 +80,7 @@ func _ready() -> void:
 	can_sleep = false                       # a resting body would skip probes
 
 	if drone_ref != null and spawn_on_drone:
-		# Safe here: the physics server has not started stepping yet.
+		# Safe here, since the physics server has not started stepping yet.
 		global_position = drone_ref.global_position
 
 	if not active:
@@ -109,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		_drive(Vector3.ZERO)               # idle, no target to chase
 		return
 
-	# self + victim + the reference drone: a co-located body would otherwise
+	# self + victim + the reference drone -> a co-located body would otherwise
 	# hit every probe and every direction would read "blocked".
 	_exclude = [get_rid(), tgt.get_rid()]
 	if drone_ref != null:
@@ -130,6 +124,7 @@ func _physics_process(delta: float) -> void:
 			reached_target.emit()
 
 			# Queue free the target and spawn a new one
+			# NOTE: Remove target respawning if the scene script is handling it
 			tgt.queue_free()
 			env.spawn_target()
 			_tgt = _resolve_target() # Select new target
@@ -203,7 +198,7 @@ func reset_baseline() -> void:
 func _resolve_target() -> StaticBody3D:
 	if target != null and is_instance_valid(target) and not target.is_queued_for_deletion():
 		return target
-	# Fallback: nearest live target, so a freed victim cannot crash the run.
+	# Fallback to nearest live target, so a freed victim cannot crash the run.
 	var best: StaticBody3D = null
 	var best_d := INF
 	for t in get_tree().get_nodes_in_group("Target"):
@@ -302,11 +297,11 @@ func _choose_avoid_dir(origin: Vector3, goal: Vector3) -> Vector3:
 	return best.normalized()
 
 
-func _score_dir(origin: Vector3, cand: Vector3, goal: Vector3, look: float, sign: float) -> float:
+func _score_dir(origin: Vector3, cand: Vector3, goal: Vector3, look: float, drone_sign: float) -> float:
 	var deviation: float = rad_to_deg(cand.angle_to(goal)) / 90.0
 	var clearance: float = _corridor_free(origin, cand, look)
 	var cost: float = deviation * w_deviation + (1.0 - clearance) * w_clearance
-	if sign != _side:
+	if drone_sign != _side:
 		cost += w_side
 	return cost
 

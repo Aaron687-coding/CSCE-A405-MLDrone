@@ -117,6 +117,13 @@ collision_layer = 4
 collision_mask = 3
 motion_mode = 1
 script = ExtResource("drone_script")
+max_speed = null
+accel = null
+yaw_speed = null
+view_range = null
+view_angle = null
+always_see_victim = null
+rescue_distance = null
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=528612595]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.001042366, 0.12739016, -0.013443112)
@@ -144,3 +151,4 @@ fov = 90.0
 
 [node name="OracleTeacher" type="Node3D" parent="." unique_id=1556548706]
 script = ExtResource("4_34o1l")
+gate_on_visibility = false

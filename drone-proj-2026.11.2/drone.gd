@@ -16,6 +16,9 @@ extends CharacterBody3D
 @export_group("Rescue")
 @export var rescue_distance = 2.0
 
+@export_group("Training")
+@export var oracle_active := false
+
 @onready var ai_controller = $AIController3D
 @onready var env = get_parent()
 @onready var teacher = $OracleTeacher # Trains the model through behavior cloning
@@ -44,6 +47,7 @@ func targets():
 
 
 func game_over():
+	teacher.on_episode_end() # Anneals the coach's weight
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
 	seen_target = null
@@ -63,6 +67,13 @@ func _physics_process(delta):
 		env.spawn_target()  # uses the environment's own spawner
 
 	set_input()
+
+	# Oracle movement during "human" mode (for testing; comment out if manual control is wanted)
+	var label: Dictionary = teacher.teacher_step(self)          # oracle decision -> move_input/yaw label
+	if ai_controller.heuristic == "human" and label["teaching"]:
+		move_input = label["move"]
+		yaw_input = label["yaw"]
+		
 	fly(delta)
 	look_for_target()
 	update_reward(delta)
@@ -125,7 +136,11 @@ func update_reward(delta: float):
 				ai_controller.reward += best_distance - d
 			best_distance = d
 		else:
-			best_distance = INF # Don't reaward the jump
+			best_distance = INF # Don't re-award the jump
+
+	# COACH BONUS for following the oracle's motion (as determined by oracle)
+	if ai_controller.heuristic == "model" and oracle_active:
+		ai_controller.reward += teacher.coach_bonus(move_input, yaw_input, seen_target != null)
 
 
 func rescued():

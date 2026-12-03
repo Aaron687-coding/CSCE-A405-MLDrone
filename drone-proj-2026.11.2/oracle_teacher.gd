@@ -1,16 +1,12 @@
 extends Node3D
 ## oracle_teacher.gd -- uses the oracle's obstacle-aware decision as a TEACHER.
 ##
-## Unlike oracle_controller.gd this applies no forces: it only produces
-## `move_input` / `yaw_input` labels for a CharacterBody3D drone, so it can
-## supervise the same action space the policy outputs.
+## Unlike oracle_controller.gd this only returns `move_input` / `yaw_input` labels for a 
+## CharacterBody3D drone, so it can supervise the same action space the policy outputs.
 ##
 ## Two uses:
 ##   teacher_step(drone)                     -> {"move", "yaw", "teaching"}   labels (BC / DAgger)
 ##   coach_bonus(agent_move, agent_yaw)      -> float                         annealed PPO shaping
-##
-## Node setup: child of the drone scene, sibling of AIController3D.
-## Set `target` (or leave null and it reads drone.seen_target).
 
 signal label_recorded(obs: Array, act: Array)
 
@@ -42,11 +38,11 @@ signal label_recorded(obs: Array, act: Array)
 @export var coach_weight := 0.02
 @export var coach_decay_per_episode := 0.002
 @export var coach_min_weight := 0.0
-## Only shape while the agent can see its target; silence otherwise.
+## Only shape while the agent can see its target
 @export var coach_only_when_visible := true
 
 @export_group("Recording (behaviour cloning)")
-@export var record_path := ""                          # e.g. "user://demos.jsonl"
+@export var record_path := "res://analysis/demos.jsonl"  # relative to project root (res://), not the script file
 
 var _desired := Vector3.FORWARD
 var _wanted := Vector3.FORWARD
@@ -80,7 +76,7 @@ func _notification(what: int) -> void:
 
 # --- public API -------------------------------------------------------------
 
-## Call once per physics frame, BEFORE set_input() uses the result / coach_bonus().
+## Called once per physics frame, BEFORE set_input() uses the result / coach_bonus().
 func teacher_step(drone: Node3D) -> Dictionary:
 	_frame += 1
 	_last_move = Vector3.ZERO
@@ -217,10 +213,10 @@ func _choose_dir(origin: Vector3, goal: Vector3, dist: float) -> Vector3:
 	return best.normalized()
 
 
-func _score(origin: Vector3, cand: Vector3, goal: Vector3, look: float, sign: float) -> float:
+func _score(origin: Vector3, cand: Vector3, goal: Vector3, look: float, drone_sign: float) -> float:
 	var dev := rad_to_deg(cand.angle_to(goal)) / 90.0
 	var cost := dev * w_deviation + (1.0 - _corridor_free(origin, cand, look)) * w_clearance
-	if sign != _side:
+	if drone_sign != _side:
 		cost += w_side
 	return cost
 
@@ -249,7 +245,7 @@ func _update_stuck(drone: Node3D, dist: float, goal: Vector3) -> void:
 		return
 	_stuck_timer = 0.0
 	_best_dist = dist
-	_side = -_side
+	_side = -_side # Change side we're rotating from
 	_side_timer = side_commit_time * 2.0
 	_wanted = goal.rotated(_axes_for(goal)[1], _rng.randf_range(PI * 0.5, PI) * _side).normalized()
 	_desired = _wanted

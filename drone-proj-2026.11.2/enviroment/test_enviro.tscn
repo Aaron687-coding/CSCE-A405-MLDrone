@@ -26,6 +26,13 @@ light_energy = 6.695
 
 [node name="Drone" parent="." unique_id=1076121737 instance=ExtResource("8_aiabg")]
 transform = Transform3D(0.0102952, 0, -0.999947, 0, 1, 0, 0.999947, 0, 0.0102952, 11.308, 15.6314, 0)
+max_speed = 8.0
+accel = 3.0
+yaw_speed = 2.0
+view_range = 30.0
+view_angle = 45.0
+always_see_victim = true
+rescue_distance = 2.0
 
 [node name="Terrain2" parent="." unique_id=1097993845 instance=ExtResource("3_mcwju")]
 transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0, 0, 0)
