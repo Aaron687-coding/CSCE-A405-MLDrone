@@ -14,10 +14,19 @@ extends CharacterBody3D
 
 # --- Rescue ---
 @export_group("Rescue")
-@export var rescue_distance = 2.0
+@export var rescue_distance = 6.0  # how close (sideways) it must hover over a victim; height doesn't matter
+
+# --- Fuel ---
+@export_group("Fuel")
+@export var max_fuel = 15.0  # seconds of flight; keep it under the AIController's Reset After time (1000 steps ≈ 16 s)
+
+# --- Altitude ---
+@export_group("Altitude")
+@export var max_altitude = 25.0  # world height the drone can't climb above (camera needs to see the ground)
 
 @export_group("Training")
 @export var oracle_active := false
+@export var oracle_flies_in_human_mode := true  # turn off to fly with the keyboard
 
 @onready var ai_controller = $AIController3D
 @onready var env = get_parent()
@@ -26,14 +35,25 @@ extends CharacterBody3D
 var move_input = Vector3.ZERO  # x = strafe, y = up/down, z = forward/back
 var yaw_input = 0.0
 var seen_target = null
-var best_distance = INF
+var last_distance = INF
 var visited = {}
 var spawn_transform
+var fuel = 0.0
+var fuel_label
 
 
 func _ready():
 	ai_controller.init(self)
 	spawn_transform = global_transform
+	fuel = max_fuel
+
+	# Floating fuel readout above the drone (display only, doesn't affect training)
+	fuel_label = Label3D.new()
+	fuel_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	fuel_label.no_depth_test = true
+	fuel_label.font_size = 64
+	fuel_label.position = Vector3(0, 1.5, 0)
+	add_child(fuel_label)
 
 	# Start with a target
 	env.spawn_target()
@@ -51,8 +71,9 @@ func game_over():
 	get_tree().call_group("DroneSpawner", "spawn_drone") #Added to support random drone spawn after crash - Owen Ford
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
+	fuel = max_fuel
 	seen_target = null
-	best_distance = INF
+	last_distance = INF
 	visited.clear()
 	for t in targets():
 		t.queue_free()  # a fresh victim spawns next frame
@@ -71,7 +92,7 @@ func _physics_process(delta):
 
 	# Oracle movement during "human" mode (for testing; comment out if manual control is wanted)
 	var label: Dictionary = teacher.teacher_step(self)          # oracle decision -> move_input/yaw label
-	if ai_controller.heuristic == "human" and label["teaching"]:
+	if ai_controller.heuristic == "human" and oracle_flies_in_human_mode and label["teaching"]:
 		move_input = label["move"]
 		yaw_input = label["yaw"]
 		
@@ -79,15 +100,25 @@ func _physics_process(delta):
 	look_for_target()
 	update_reward(delta)
 
-	if seen_target and global_position.distance_to(seen_target.global_position) < rescue_distance:
+	if seen_target and flat_distance(seen_target) < rescue_distance:
 		rescued()
 	elif get_slide_collision_count() > 0 and velocity.length() > 4.0:
 		crashed()
+	else:
+		fuel -= delta
+		if fuel <= 0.0:
+			out_of_fuel()
+
+	fuel_label.text = "Fuel %d%%" % int(100.0 * max(fuel, 0.0) / max_fuel)
 
 
 func fly(delta):
 	rotate_y(-yaw_input * yaw_speed * delta)
 	var target_velocity = global_basis * Vector3(move_input.x, move_input.y, -move_input.z) * max_speed
+	# Hard ceiling: it can't climb above max_altitude, so "fly up to stay safe" isn't an option
+	if global_position.y >= max_altitude:
+		target_velocity.y = min(target_velocity.y, 0.0)
+		velocity.y = min(velocity.y, 0.0)
 	velocity = velocity.lerp(target_velocity, accel * delta)
 	move_and_slide()
 
@@ -121,37 +152,50 @@ func look_for_target():
 func update_reward(delta: float):
 	ai_controller.reward -= 0.6 * delta  # hurry up (-0.01 penalty * 60 frames = -0.6)
 
-	# Small reward for exploring new 5 m cells, so it learns to search
-	var cell = Vector3i((global_position / 5.0).floor())
+	# Small reward for exploring new 5 m areas, so it learns to search.
+	# Only x and z count, so climbing straight up doesn't earn exploration reward.
+	var cell = Vector2i(floor(global_position.x / 5.0), floor(global_position.z / 5.0))
 	if not visited.has(cell):
 		visited[cell] = true
 		ai_controller.reward += 1.0 # Beats cost of exploration
 
-	# Reward getting closer to a victim it can see
+	# While a victim is in view: plus for moving closer, minus for moving away.
+	# Away-and-back cancels out, so it can't farm points.
 	if seen_target:
-		var d = global_position.distance_to(seen_target.global_position)
-		if best_distance == INF:
-			best_distance = d
-		elif d < best_distance:
-			if best_distance < INF: # Don't add infinity
-				ai_controller.reward += best_distance - d
-			best_distance = d
-		else:
-			best_distance = INF # Don't re-award the jump
+		var d = flat_distance(seen_target)
+		if last_distance != INF:
+			ai_controller.reward += last_distance - d
+		last_distance = d
+	else:
+		last_distance = INF  # lost sight: start fresh next time it sees one
 
 	# COACH BONUS for following the oracle's motion (as determined by oracle)
 	if ai_controller.heuristic == "model" and oracle_active:
 		ai_controller.reward += teacher.coach_bonus(move_input, yaw_input, seen_target != null)
 
 
+# Sideways distance to a target, ignoring height (like hovering over someone)
+func flat_distance(target):
+	var a = Vector2(global_position.x, global_position.z)
+	var b = Vector2(target.global_position.x, target.global_position.z)
+	return a.distance_to(b)
+
+
 func rescued():
 	ai_controller.reward += 100.0
+	fuel = max_fuel  # a rescue refills the tank
 	seen_target.queue_free()  # a fresh victim spawns next frame
 	seen_target = null
-	best_distance = INF
+	last_distance = INF
 
 
 func crashed():
+	ai_controller.done = true
+	ai_controller.reward -= 20.0  # worse than running out of fuel, so crashing early never pays
+	game_over()
+
+
+func out_of_fuel():
 	ai_controller.done = true
 	ai_controller.reward -= 10.0
 	game_over()

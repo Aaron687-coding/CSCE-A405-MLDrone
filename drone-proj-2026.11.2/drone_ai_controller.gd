@@ -1,7 +1,7 @@
 extends AIController3D
 
 # Observation layout (never change after training starts):
-# [can_see, dir_x, dir_y, dir_z, distance, vel_x, vel_y, vel_z, ...ray distances]
+# [can_see, dir_x, dir_y, dir_z, distance, vel_x, vel_y, vel_z, fuel, ...ray distances]
 
 
 func get_obs():
@@ -15,6 +15,8 @@ func get_obs():
 
 	var vel = _player.global_basis.inverse() * _player.velocity / _player.max_speed
 	obs.append_array([vel.x, vel.y, vel.z])
+
+	obs.append(_player.fuel / _player.max_fuel)  # 1 = full, 0 = empty
 
 	obs.append_array($RaycastSensor3D.get_observation())
 	return {"obs": obs}
