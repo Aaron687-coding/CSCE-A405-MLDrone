@@ -32,7 +32,9 @@ yaw_speed = 2.0
 view_range = 30.0
 view_angle = 45.0
 always_see_victim = true
-rescue_distance = 2.0
+rescue_distance = 6.0
+oracle_active = true
+oracle_flies_in_human_mode = false
 
 [node name="Terrain2" parent="." unique_id=1097993845 instance=ExtResource("3_mcwju")]
 transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0, 0, 0)
@@ -102,7 +104,6 @@ script = ExtResource("7_4ttdw")
 [node name="Camera3D" type="Camera3D" parent="CameraPivot" unique_id=1486108370]
 transform = Transform3D(1, 0, 0, 0, 0.99691737, -0.07845913, 0, 0.07845913, 0.99691737, 0, -7.085, 75)
 keep_aspect = 0
-current = true
 fov = 73.5
 near = 0.07
 
