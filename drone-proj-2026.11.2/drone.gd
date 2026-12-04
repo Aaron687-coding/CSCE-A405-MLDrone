@@ -48,6 +48,7 @@ func targets():
 
 func game_over():
 	teacher.on_episode_end() # Anneals the coach's weight
+	get_tree().call_group("DroneSpawner", "spawn_drone") #Added to support random drone spawn after crash - Owen Ford
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
 	seen_target = null
