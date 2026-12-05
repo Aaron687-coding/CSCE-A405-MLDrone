@@ -89,13 +89,6 @@ func _physics_process(delta):
 		env.spawn_target()  # uses the environment's own spawner
 
 	set_input()
-
-	# Oracle movement during "human" mode (for testing; comment out if manual control is wanted)
-	var label: Dictionary = teacher.teacher_step(self)          # oracle decision -> move_input/yaw label
-	if ai_controller.heuristic == "human" and oracle_flies_in_human_mode and label["teaching"]:
-		move_input = label["move"]
-		yaw_input = label["yaw"]
-		
 	fly(delta)
 	look_for_target()
 	update_reward(delta)
@@ -204,6 +197,14 @@ func out_of_fuel():
 func set_input():
 	if ai_controller.heuristic == "model":
 		return
+
+	# Oracle movement during "human" mode (for testing; comment out if manual control is wanted)
+	var label: Dictionary = teacher.teacher_step(self) # oracle decision -> move_input/yaw label
+	if oracle_flies_in_human_mode and ai_controller.heuristic == "human" and label["teaching"]:# and oracle_flies_in_human_mode:
+		move_input = label["move"]
+		yaw_input = label["yaw"]
+		return
+
 	# Human mode: W/S forward-back, A/D strafe, Space/Shift up-down, Q/E turn
 	move_input = Vector3(
 		float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),

@@ -27,15 +27,6 @@ light_energy = 6.695
 
 [node name="Drone" parent="." unique_id=1076121737 instance=ExtResource("8_aiabg")]
 transform = Transform3D(0.0102952, 0, -0.999947, 0, 1, 0, 0.999947, 0, 0.0102952, 84.8958, 15.6314, 0)
-max_speed = 8.0
-accel = 3.0
-yaw_speed = 2.0
-view_range = 30.0
-view_angle = 45.0
-always_see_victim = true
-rescue_distance = 6.0
-oracle_active = true
-oracle_flies_in_human_mode = false
 
 [node name="Terrain2" parent="." unique_id=1097993845 instance=ExtResource("3_mcwju")]
 transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0, 0, 0)
@@ -115,6 +106,7 @@ shape = SubResource("BoxShape3D_54261")
 
 [node name="Sync" type="Node" parent="." unique_id=2001214054]
 script = ExtResource("9_0vaay")
+control_mode = 0
 metadata/_custom_type_script = "uid://bt2357un8b8nc"
 
 [node name="DroneSpawns" type="Node3D" parent="." unique_id=1084209949 node_paths=PackedStringArray("drone")]

@@ -25,6 +25,7 @@ var spawn_points_array: Array[Vector3] = []
 
 var _bounds_ready: bool = false
 var _points_spawned: int = 0 # instantiated points
+enum spawnMode { RANDOM, PRESET, MIXED }
 
 # Initialize bounding box and bounds
 func _ready():
@@ -135,11 +136,12 @@ func generate_spawn_points(min_x: float, max_x: float, min_z: float, max_z: floa
 
 	return spawn_points_array
 
-
-func spawn_target(use_random_spawn: bool = true):
+# Spawns a target at a random location within the bounding box or at a preset marker
+# Higher ratio means more random spawns, lower ratio means more preset spawns (only in MIXED)
+func spawn_target(spawn_mode: int = spawnMode.MIXED, ratio: float = 0.5):
 	var chosen_spawn_position: Vector3
 
-	if use_random_spawn and _bounds_ready:
+	if spawn_mode == spawnMode.RANDOM and _bounds_ready:
 		# Spawn points are generated once over the full bounding box and then reused
 		# Or regenerate if all points are exhausted
 		if spawn_points_array.is_empty() or _points_spawned % NUM_POINTS == 0:
@@ -155,8 +157,8 @@ func spawn_target(use_random_spawn: bool = true):
 		if not REUSE_POINTS: # Delete point from array if we don't want to reuse them
 			spawn_points_array.erase(chosen_spawn_position) 
 
-	else:
-		if use_random_spawn:
+	elif spawn_mode == spawnMode.PRESET or (spawn_mode == spawnMode.RANDOM and not _bounds_ready):
+		if not _bounds_ready:
 			push_warning("Random spawning unavailable (no valid bounding_box), using TargetSpawns markers.")
 
 		#Grab all the TargetSpawn Marker3D nodes
@@ -169,6 +171,13 @@ func spawn_target(use_random_spawn: bool = true):
 
 		# Get the global position of a random spawn point from the list of markers
 		chosen_spawn_position = (markers.pick_random() as Node3D).global_position
+	
+	elif spawn_mode == spawnMode.MIXED: # MIXED mode
+		if randf() < ratio:
+			spawn_target(spawnMode.RANDOM)
+		else:
+			spawn_target(spawnMode.PRESET)
+		return
 
 	#Instantiate the target and place it
 	var target_instance = Target.instantiate()
@@ -178,6 +187,6 @@ func spawn_target(use_random_spawn: bool = true):
 	target_instance.global_position = chosen_spawn_position
 
 func _input(event):
-	if event.is_action_pressed("ui_accept"):
+	if event.is_action_pressed("ui_focus_next"): # Tab key
 		# Mod = "all" points exhausted in Array
-		spawn_target()
+		spawn_target(spawnMode.MIXED, 0.5) # 50% chance of random vs preset spawn

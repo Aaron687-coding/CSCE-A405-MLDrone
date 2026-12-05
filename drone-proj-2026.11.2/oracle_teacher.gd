@@ -288,6 +288,14 @@ func _free_frac(from: Vector3, to: Vector3) -> float:
 		return 1.0
 	var q := PhysicsRayQueryParameters3D.create(from, to, obstacle_mask, [_self_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+
+	# Render debug lines for the raycast
+	if hit:
+		DebugDraw3D.draw_line(q.from, hit.position, Color.GREEN)
+		DebugDraw3D.draw_sphere(hit.position, 0.1, Color.YELLOW)
+	else:
+		DebugDraw3D.draw_line(q.from, q.to, Color.RED)
+
 	return 1.0 if hit.is_empty() else clampf(from.distance_to(hit["position"]) / span, 0.0, 1.0)
 
 
