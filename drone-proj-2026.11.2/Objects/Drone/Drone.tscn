@@ -141,7 +141,6 @@ cone_width = 120.0
 
 [node name="DroneCamera" type="Camera3D" parent="." unique_id=1150289017]
 transform = Transform3D(1, 0, 0, 0, 0.9396923, 0.34202003, 0, -0.34202003, 0.9396923, 0, 3, 6)
-current = true
 fov = 90.0
 
 [node name="OracleTeacher" type="Node3D" parent="." unique_id=1556548706]
